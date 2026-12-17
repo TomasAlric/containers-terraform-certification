@@ -19,6 +19,8 @@ Fixe cada `uses` central e `kit_revision` no SHA publicado da central. Os nomes 
 - `certification` fixa adaptador, Terraform, revisão da suíte, matriz, caminhos de política e a autorização de retenção. A matriz referencia os nomes efetivos dos jobs.
 - `mode` tem quatro valores. `preview` calcula previsões sem criar tags ou releases. `certify` prepara candidatas, executa a matriz e permite reconciliar a primeira proposta no Environment. `active` habilita a publicação após merge protegido. `disabled` suspende a publicação estável e a reconciliação da proposta. A CI continua usando as referências de teste.
 
+Preencha `.release/brownfield.json.example` e `.release-please-manifest.json.example` a partir da baseline verificada e revise as versões sem o sufixo `.example`. Se o módulo já tiver esses arquivos, preserve o histórico e revise o ajuste no diff de adoção.
+
 Instale ou confirme as duas labels do mecanismo de release, `autorelease: pending` e `autorelease: tagged`. Reutilize as labels de trabalho do módulo. Defina título e corpo do PR como fonte da mensagem de squash e revise a mensagem efetiva na integração.
 
 ## CI_POLICY
@@ -26,7 +28,10 @@ Instale ou confirme as duas labels do mecanismo de release, `autorelease: pendin
 Inclua nos caminhos protegidos a configuração, os callers, os adaptadores, os executores e a suíte de certificação que você controla. Em workflows centrais, incremente `kit_revision` e altere os `uses` juntos. Em workflows externos existentes, fixe a revisão do executor e liste as evidências exigidas. Gere os hashes a partir de um commit de instalação já revisável.
 
 ```bash
-# Execute no clone do módulo depois de criar o commit com a configuração e os callers.
+# KIT é o caminho absoluto do checkout central fixado ou da exportação central revisada.
+KIT=/caminho/absoluto/para/a/central
+(cd "$KIT/kit/release" && npm ci --ignore-scripts --no-audit --no-fund)
+# Execute os comandos a seguir no clone do módulo com a configuração já versionada.
 node "$KIT/kit/release/policy.cjs" generate "$(git rev-parse HEAD)" > .release/ci-policy.json
 git diff -- .release/ci-policy.json
 git add .release/ci-policy.json

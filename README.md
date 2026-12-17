@@ -62,6 +62,6 @@ Check the actual workflow semantics before switching on production publication. 
 
 The certification check binds results to the exact repository, policy, PR, tested tree and attempt. The gate requires each declared scenario, rejects missing or obsolete evidence and preserves the review of the same saved plan applied by the executor. The publisher records certificate provenance and verifies existing tag and release objects before continuing a partial publication. Use the [audit and recovery guide](docs/adoption/publication-transition.md) when the final inventory or publication diverges.
 
-Run the repository's documented validation workflow from a clean checkout. Review the workflow outcomes and record the software versions, commit, tree and proof scope. Passing offline tests establishes the central contracts and fixtures. Cloud runtime and publication at a module are verified by that module's authorized workflows.
+Run the [validation workflow](docs/validation.md) or start with the [generic example](examples/README.md) from a clean checkout. The [hosted certification report](docs/certification-evidence.md) records the workflow outcomes, software versions, commit, tree and proof scope. Passing offline tests establishes the central contracts and fixtures. Cloud runtime and publication at a module are verified by that module's authorized workflows.
 
 Source provenance and dependency notes are recorded in [provenance](docs/provenance.md).

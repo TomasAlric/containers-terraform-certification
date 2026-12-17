@@ -48,9 +48,20 @@ test('binds exact same-repo PR and reads a fresh metadata digest on two active a
     const first = readCandidateIntake(f.ctx, f.event, base);
     assert.equal(first.pr.number, prNumber);
     assert.equal(first.run.run_attempt, attempt);
+    assert.equal(first.active, true);
     f.pr.body = 'Updated proposal';
     assert.notEqual(readCandidateIntake(f.ctx, f.event, base).metadataDigest, first.metadataDigest);
   }
+});
+
+test('recognizes a queued live attempt and completed delivery without weakening identity checks', () => {
+  const f = fixture();
+  f.run.status = 'queued';
+  assert.equal(readCandidateIntake(f.ctx, f.event, base).active, true);
+  f.run.status = 'completed';
+  assert.equal(readCandidateIntake(f.ctx, f.event, base).active, false);
+  f.state.latest.run_attempt++;
+  assert.throws(() => readCandidateIntake(f.ctx, f.event, base), /superseded/);
 });
 
 test('rejects untrusted trigger, repository, attempt, or association before any write', () => {
@@ -61,7 +72,7 @@ test('rejects untrusted trigger, repository, attempt, or association before any 
     ['wrong API path', f => { f.run.path = '.github/workflows/other.yml'; }, /workflow, repository/],
     ['fork', f => { f.run.head_repository = { ...repoData, id: 92 }; }, /workflow, repository/],
     ['old attempt', f => { f.run.run_attempt++; }, /workflow, repository/],
-    ['run already finished', f => { f.run.status = 'completed'; }, /workflow, repository/],
+    ['unsupported run state', f => { f.run.status = 'waiting'; }, /unexpected state/],
     ['superseded run', f => { f.state.latest.id++; }, /superseded/],
     ['no PR', f => { f.run.pull_requests = []; }, /one associated PR/],
     ['ambiguous PR', f => { f.run.pull_requests.push(f.run.pull_requests[0]); }, /one associated PR/],
