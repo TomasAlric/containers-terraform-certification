@@ -29,6 +29,20 @@ Os planos Brownfield agregaram 1 criação e 3 atualizações sintéticas, 0 sub
 
 O GitHub iniciou o receiver [duas](https://github.com/TomasAlric/containers-terraform-certification/actions/runs/50144855732) [vezes](https://github.com/TomasAlric/containers-terraform-certification/actions/runs/50144926917) após o transporte inicial da mesma tentativa. A validação estrita do estado do run recusou essas chamadas nas transições entre jobs. A resposta da API no instante do primeiro erro extra não ficou registrada. O gate da primeira tentativa passou e a ref continuou apontando ao mesmo objeto. Os testes cobrem a identificação da tentativa atual em fila, o recebimento tardio sem nova escrita e a recusa de tentativas divergentes.
 
+## Correção na base protegida
+
+O [PR técnico #1](https://github.com/TomasAlric/containers-terraform-certification/pull/1) integrou a correção com os sete jobs aprovados no [novo run 50145405294](https://github.com/TomasAlric/containers-terraform-certification/actions/runs/50145405294). O checkout protegido do receiver foi atualizado pelo squash. A árvore integrada coincide com a árvore testada e a política v4 foi conferida no commit integrado.
+
+| Identidade | Valor |
+| --- | --- |
+| Head revisado | `013983dbef9063ca56bcff5816a4f5540cf30609` |
+| Squash protegido | `45a5c0fe5a2a101dcf37629207c362a00da57104` |
+| Árvore | `a83a5f2a6096298a347042ecfc0812ddf4cac1ab` |
+| Gate | [17158873556](https://github.com/TomasAlric/containers-terraform-certification/actions/runs/50145405294/artifacts/17158873556) · `sha256:7431134e6174a8fd49025e579193db2a957f44374bfaaed45cc9541bf3927dfb` |
+| JUnit | [17157184529](https://github.com/TomasAlric/containers-terraform-certification/actions/runs/50145405294/artifacts/17157184529) · `sha256:14092053a7a99593a453ec947d8f70ca76ef450e0678ba461caa7722ff71ce9e` |
+
+O PR deste relatório repete a matriz com a implementação atualizada na base protegida. Os checks e os artefatos da revisão final ficam associados ao mesmo PR.
+
 ## Limites da evidência
 
 O resultado cobre o fluxo hospedado e os contratos offline da central. Os exercícios de publicação pendente, inconsistência e recuperação usam fixtures. A publicação supervisionada e os testes do cluster ECS vazio pertencem à integração de referência do laboratório. Para integração ECS ou EKS, consulte o [guia de adoção](adoption/module-integration.md) e o [procedimento de rollback](adoption/candidate-bootstrap.md#rollback).
