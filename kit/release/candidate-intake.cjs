@@ -22,11 +22,14 @@ function readCandidateIntake(ctx, event, base) {
 
   // Re-read the current attempt from GitHub rather than trust outputs from PR jobs.
   const run = ctx.repoApi('actions/runs/' + eventRun.id);
-  requireThat(run.id === eventRun.id && run.run_attempt === eventRun.run_attempt && run.status === 'in_progress' &&
+  requireThat(run.id === eventRun.id && run.run_attempt === eventRun.run_attempt &&
     run.workflow_id === workflow && run.path?.split('@')[0] === path && run.event === 'pull_request' &&
     run.repository?.id === repositoryId && run.head_repository?.id === repositoryId &&
     run.head_sha === eventRun.head_sha && run.head_branch === eventRun.head_branch,
   'Candidate intake workflow, repository, head or attempt differs');
+  // Actions may queue a current attempt between groups of dependent jobs.
+  requireThat(['queued', 'in_progress', 'completed'].includes(run.status),
+    'Candidate intake attempt is in an unexpected state');
   const associated = run.pull_requests;
   requireThat(Array.isArray(associated) && associated.length === 1, 'Candidate intake requires one associated PR');
   const [snapshot] = associated;
@@ -48,7 +51,7 @@ function readCandidateIntake(ctx, event, base) {
     pr.head.sha === snapshot.head.sha && pr.head.ref === snapshot.head.ref,
   'Candidate intake PR is no longer current or ready');
 
-  return { pr, metadataDigest: metadata(pr), run };
+  return { pr, metadataDigest: metadata(pr), run, active: run.status !== 'completed' };
 }
 
 module.exports = { readCandidateIntake };

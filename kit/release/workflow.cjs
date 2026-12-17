@@ -115,7 +115,11 @@ async function refresh(ctx, pr, base, eventRun) {
 
 async function prepareRefFromCI(ctx, event, base) {
   requireThat(!nonWriting(ctx), 'Preview mode cannot materialize a candidate');
-  const { pr, metadataDigest, run } = readCandidateIntake(ctx, event, base);
+  const { pr, metadataDigest, run, active } = readCandidateIntake(ctx, event, base);
+  if (!active) {
+    console.log('Candidate intake arrived after the verified CI attempt completed');
+    return;
+  }
   checkTitle(pr);
   ctx.git('fetch', '--quiet', '--no-tags', 'origin', pr.head.sha);
   requireThat(strictHead(ctx, pr.head.sha, base), 'The candidate must include the protected base');
@@ -125,6 +129,10 @@ async function prepareRefFromCI(ctx, event, base) {
   requireThat(current.metadataDigest === metadataDigest &&
     (await fetchSynthetic(ctx, current.pr, base, null, 1)) === tested &&
     unchanged(ctx, pr, base), 'The candidate snapshot changed during intake');
+  if (!current.active) {
+    console.log('The verified CI attempt completed during candidate intake');
+    return;
+  }
 
   // Only transport the immutable reference. The release publication workflow owns releases.
   const ref = createCandidateRef(ctx, request);
