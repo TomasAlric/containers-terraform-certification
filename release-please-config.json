@@ -1,0 +1,14 @@
+{
+  "release-type": "terraform-module",
+  "include-v-in-tag": true,
+  "include-component-in-tag": true,
+  "packages": {
+    ".": {
+      "release-type": "terraform-module",
+      "component": "reference",
+      "include-component-in-tag": true,
+      "include-v-in-tag": true,
+      "changelog-path": "CHANGELOG.md"
+    }
+  }
+}

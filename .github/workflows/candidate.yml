@@ -1,0 +1,37 @@
+name: Terraform Candidate
+on:
+  workflow_run:
+    workflows: [Terraform CI]
+    types: [in_progress]
+permissions: {}
+concurrency:
+  group: terraform-candidate-${{ github.event.workflow_run.id || 'target-branch' }}
+  cancel-in-progress: false
+jobs:
+  candidate:
+    if: >-
+      github.ref == 'refs/heads/main' &&
+      github.event.workflow_run.event == 'pull_request' &&
+      github.event.workflow_run.head_repository.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    permissions:
+      contents: write
+      pull-requests: write
+      issues: write
+      actions: read
+      checks: read
+    steps:
+      - name: Checkout protected implementation and configuration
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - run: npm ci --prefix kit/release --ignore-scripts --no-audit --no-fund
+      - name: Refresh candidate from Git objects
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TRUSTED_BASE: ${{ github.sha }}
+          KIT_REVISION: ${{ github.sha }}
+        run: node kit/release/workflow.cjs prepare-ref

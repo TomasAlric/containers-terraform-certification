@@ -1,0 +1,11 @@
+{
+  "schema": 1,
+  "repository": "TomasAlric/containers-terraform-certification",
+  "kind": "tag-only",
+  "version": "0.0.1",
+  "tag": "reference-v0.0.1",
+  "commit": "430868a6e6f6b42e003fa3aeba9a224856cb5632",
+  "tree": "1f0c4986cf96b8d8a29bf00257450d334b60569f",
+  "release_id": null,
+  "latest": null
+}
