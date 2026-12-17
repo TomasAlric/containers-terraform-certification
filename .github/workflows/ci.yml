@@ -228,3 +228,12 @@ jobs:
           node --test kit/release/tests/publication-state.cjs kit/release/tests/candidate-intake.cjs
           node kit/release/tests/recovery.cjs
           node kit/release/tests/brownfield.cjs
+
+  modern-fixtures:
+    name: Terraform 1.17 mocks, negatives and dynamic source
+    permissions:
+      contents: read
+    uses: ./.github/workflows/terraform-fixtures.yml
+    with:
+      runner_path: validation/modern/run.sh
+      terraform_version: 1.17.3

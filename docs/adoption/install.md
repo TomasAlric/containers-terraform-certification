@@ -6,7 +6,7 @@ O comando `python3 kit/export.py central|module --preview --output CAMINHO` list
 
 | Export | Arquivos |
 | --- | --- |
-| `central` | `.github/actions/load-terraform-release/action.yml`, `.github/workflows/terraform-release.yml`, `kit/release/` com biblioteca/lockfile, preview, baseline, inventário, candidato, comentários, verificação, publicação e auditoria, `kit/certification/`, `kit/adapters/run.sh` e utilitários opcionais de [revisão estruturada](structured-review.md) em `kit/review/`. |
+| `central` | `.github/actions/load-terraform-release/action.yml`, `.github/workflows/terraform-release.yml`, `.github/workflows/terraform-fixtures.yml`, `kit/release/` com biblioteca/lockfile, preview, baseline, inventário, candidato, comentários, verificação, publicação e auditoria, `kit/certification/`, `kit/adapters/run.sh` e utilitários opcionais de [revisão estruturada](structured-review.md) em `kit/review/`. |
 | `module` | Quatro callers em `.github/workflows/`, `.release/installation.json`, dois adaptadores em `.release/adapters/`, exemplos de âncora e manifest e `release-please-config.json`. O export deixa a revisão central, a identidade e a versão a preencher. |
 
 Fixe cada `uses` central e `kit_revision` no SHA publicado da central. Os nomes exibidos `Terraform CI` e `Terraform Release` correspondem aos gatilhos `workflow_run` dos templates. Ajuste os filtros, os guards e o input `target_branch` ao adotar uma branch diferente. Se o workflow novo ainda estiver sem ID, registre primeiro o arquivo em modo somente leitura pelo fluxo revisado e consulte a API de Actions antes de ativar. Preserve o nome efetivo do check obrigatório e seu ID de integração.
@@ -49,3 +49,7 @@ Comece com a revisão fixa em `preview`. O piloto seguinte deve validar a certif
 ### Sequência para instalar ou migrar o writer da candidata
 
 O template atualizado usa `workflow_run` no início da `Terraform CI`. Leia o [procedimento de bootstrap e rollback](candidate-bootstrap.md) antes de instalar os callers em um repositório que já exija o check de certificação. A configuração protegida vincula workflow, check e tentativa. Confira os nomes e IDs efetivos antes de ativar o modo de certificação.
+
+### Reusable offline fixtures
+
+A revisão central também exporta o workflow de fixtures offline. Chame-o com `runner_path` apontando para um script executável rastreado no checkout do consumidor e `terraform_version` fixado. O script recebe o diretório de saída e verifica nomes, quantidades e resultados dos casos antes de arquivar apenas JUnit. A referência da central usa `validation/modern/run.sh` como exemplo.

@@ -1,0 +1,39 @@
+name: Terraform Offline Fixtures
+on:
+  workflow_call:
+    inputs:
+      runner_path:
+        description: Tracked shell test entry point that validates and writes JUnit XML
+        required: true
+        type: string
+      terraform_version:
+        required: true
+        type: string
+permissions:
+  contents: read
+jobs:
+  fixtures:
+    name: Offline fixtures and JUnit
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e
+        with:
+          terraform_version: ${{ inputs.terraform_version }}
+          terraform_wrapper: false
+      - name: Run tracked offline fixture driver
+        env:
+          DRIVER_PATH: ${{ inputs.runner_path }}
+        run: |
+          [[ "$DRIVER_PATH" =~ ^[a-zA-Z0-9_.-]+(/[a-zA-Z0-9_.-]+)*\.sh$ && "$DRIVER_PATH" != *..* ]]
+          test "$(git ls-tree --format='%(objectmode)' HEAD -- "$DRIVER_PATH")" = 100755
+          bash "$DRIVER_PATH" "$RUNNER_TEMP/terraform-offline-junit"
+      - name: Preserve validated JUnit
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: terraform-offline-junit-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/terraform-offline-junit/*.xml
+          if-no-files-found: error

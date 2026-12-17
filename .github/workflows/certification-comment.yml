@@ -22,8 +22,13 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
       - run: npm ci --prefix kit/release --ignore-scripts --no-audit --no-fund
+      - name: Prepare the versioned contract reader
+        run: |
+          python3 -m venv "$RUNNER_TEMP/review"
+          "$RUNNER_TEMP/review/bin/python" -m pip install --disable-pip-version-check --only-binary=:all: -r kit/review/requirements.txt
       - run: node kit/release/workflow.cjs report
         env:
           GH_TOKEN: ${{ github.token }}
+          REVIEW_PYTHON: ${{ runner.temp }}/review/bin/python
           TRUSTED_BASE: ${{ github.sha }}
           KIT_REVISION: ${{ github.sha }}

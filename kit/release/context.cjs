@@ -168,6 +168,7 @@ function validateInstallation(config) {
   const mandatory = keys.filter(key => key !== 'runtime' || certification.adapter !== 'reference');
   requireThat(mandatory.every(key => certification.matrix.some(entry => entry.required.includes(key))),
     'Certification matrix drops a mandatory validation');
+  requireThat(config.presentation === undefined || config.presentation === 'compact', 'Invalid review presentation');
   if (config.merge_actor_ids !== undefined) {
     requireThat(Array.isArray(config.merge_actor_ids) && config.merge_actor_ids.length &&
       config.merge_actor_ids.every(id => Number.isSafeInteger(id) && id > 0), 'Invalid merge actor allowlist');

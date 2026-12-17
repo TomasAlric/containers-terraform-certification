@@ -102,7 +102,44 @@ function impact(request, result) {
   return '**Impacto agregado dos planos** · ' + summary.join(' · ');
 }
 
-function compose(ctx, request, state, result, run) {
+function reviewLines(comparison, state) {
+  if (!comparison) return [];
+  const title = '**Contrato Terraform**';
+  if (comparison.status !== 'observed' || !Array.isArray(comparison.changes)) {
+    return ['', title + ' · requer revisão.'];
+  }
+  if (!comparison.changes.length) {
+    return ['', title + ' · declarações públicas sem alteração no caso comparado.'];
+  }
+  const lines = ['', title];
+  const reasons = new Set(['removed', 'required', 'type', 'default', 'validation', 'nullable',
+    'sensitive', 'const', 'ephemeral', 'value', 'precondition']);
+  const allowed = new Set([...reasons, 'added', 'optional', 'description', 'deprecated', 'depends_on']);
+  let review = false;
+  for (const entry of comparison.changes.slice(0, 6)) {
+    if (!['variable', 'output'].includes(entry.kind) || !/^[A-Za-z][\w-]{0,63}$/.test(entry.name) ||
+      !Array.isArray(entry.fields) || entry.fields.some(field => !allowed.has(field))) {
+      return ['', title + ' · requer revisão.'];
+    }
+    review ||= entry.fields.some(field => reasons.has(field));
+    lines.push('- `' + entry.name + '` · ' + entry.fields.join(', '));
+  }
+  if (comparison.changes.length > 6) lines.push('- Alterações adicionais: ' + (comparison.changes.length - 6));
+  if (review) lines.push('⚠️ Revise os consumidores que dependem destas declarações.');
+  if (state === 'APROVADA') lines.push('Compatibilidade exercitada na matriz desta revisão.');
+  return lines;
+}
+
+const NEXT = {
+  APROVADA: 'Revisar escopo e decidir integração.',
+  PENDENTE: 'Aguardar a certificação da tentativa atual.',
+  REPROVADA: 'Corrigir os jobs com falha e executar novamente.',
+  INVALIDADA: 'Certificar a revisão e os metadados atuais.',
+  CANCELADA: 'Reexecutar a certificação.',
+  SEM_RESULTADO: 'Verificar a tentativa e o artefato de certificação.',
+};
+
+function compose(ctx, request, state, result, run, comparison) {
   const lines = [MARKER, '## Release & Certification', ''];
   const details = [];
   const links = [];
@@ -123,6 +160,7 @@ function compose(ctx, request, state, result, run) {
     }
   }
   lines.push('', '**Certificação** · ' + STATES[state]);
+  if (comparison) lines.push('**Próxima ação** · ' + NEXT[state], ...reviewLines(comparison, state));
   if (request && result) {
     const rows = checkRows(request, result.scenarios);
     const summary = impact(request, result);
@@ -155,9 +193,9 @@ function compose(ctx, request, state, result, run) {
 }
 
 // The status-only path cannot publish a green result or expose an unverified artifact.
-function render(ctx, request, state) {
+function render(ctx, request, state, comparison) {
   const status = Object.hasOwn(STATES, state) && state !== 'APROVADA' ? state : 'SEM_RESULTADO';
-  return compose(ctx, request, status);
+  return compose(ctx, request, status, null, null, comparison);
 }
 
 // For a job summary next to a failed gate. Failed reports lack the verifier's success digest.
@@ -169,13 +207,13 @@ function failureSummary(ctx, request, report) {
 }
 
 // Call after the protected writer's existing head/base, merge and release proposal checks.
-function renderForRun(ctx, pr, request, run) {
+function renderForRun(ctx, pr, request, run, comparison) {
   const { metadata } = require('./context.cjs');
   const { sameRepoPr } = require('./preview.cjs');
   if (!sameRepoPr(ctx, pr) || pr.state !== 'open' || request.pr_number !== pr.number ||
       request.repository !== ctx.repository || request.head !== pr.head.sha || request.base !== pr.base.sha ||
       request.metadata_digest !== metadata(pr)) return render(ctx, null, 'INVALIDADA');
-  if (!run) return render(ctx, request, 'SEM_RESULTADO');
+  if (!run) return render(ctx, request, 'SEM_RESULTADO', comparison);
   if (!validId(run.id) || !validId(run.run_attempt) || run.event !== 'pull_request' ||
       run.workflow_id !== ctx.config.ci.workflow_id || run.path?.split('@')[0] !== ctx.config.ci.path ||
       run.head_sha !== pr.head.sha || run.head_branch !== pr.head.ref ||
@@ -190,10 +228,10 @@ function renderForRun(ctx, pr, request, run) {
       latest.status === run.status && latest.conclusion === run.conclusion;
   }
   if (!currentAttempt()) return render(ctx, request, 'INVALIDADA');
-  if (run.status !== 'completed') return compose(ctx, request, 'PENDENTE', null, run);
+  if (run.status !== 'completed') return compose(ctx, request, 'PENDENTE', null, run, comparison);
   if (run.conclusion !== 'success') {
     const status = { cancelled: 'CANCELADA', failure: 'REPROVADA', timed_out: 'REPROVADA' };
-    return compose(ctx, request, Object.hasOwn(status, run.conclusion) ? status[run.conclusion] : 'SEM_RESULTADO', null, run);
+    return compose(ctx, request, Object.hasOwn(status, run.conclusion) ? status[run.conclusion] : 'SEM_RESULTADO', null, run, comparison);
   }
   let evidence;
   try {
@@ -203,15 +241,15 @@ function renderForRun(ctx, pr, request, run) {
   }
   if (evidence?.run_id !== run.id || evidence.attempt !== run.run_attempt ||
       !validId(evidence.artifact?.id) || !digest(evidence.artifact?.report_sha256) ||
-      !Array.isArray(evidence.scenarios)) return render(ctx, request, 'SEM_RESULTADO');
+      !Array.isArray(evidence.scenarios)) return render(ctx, request, 'SEM_RESULTADO', comparison);
   const rows = checkRows(request, evidence.scenarios);
   if (!Object.keys(rows).length || Object.entries(rows).some(([key, statuses]) => statuses.some(status =>
     key === 'cleanup' ? !['DESTROYED', 'RETAINED'].includes(status) : status !== 'PASS')) ||
       (rows.plan_policy && (!impact(request, evidence) || evidence.upgrade_impact.replace || evidence.upgrade_impact.delete))) {
-    return render(ctx, request, 'SEM_RESULTADO');
+    return render(ctx, request, 'SEM_RESULTADO', comparison);
   }
   if (!currentAttempt()) return render(ctx, request, 'INVALIDADA');
-  return compose(ctx, request, 'APROVADA', evidence, run);
+  return compose(ctx, request, 'APROVADA', evidence, run, comparison);
 }
 
 module.exports = { render, renderForRun, failureSummary, upsert };

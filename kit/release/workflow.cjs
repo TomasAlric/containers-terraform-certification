@@ -8,6 +8,7 @@ const { resolveStableBaseline } = require('./baseline.cjs');
 const { createCandidateRef, remoteCandidate } = require('./rc.cjs');
 const { readCandidateIntake } = require('./candidate-intake.cjs');
 const { render, upsert } = require('./comment.cjs');
+const compact = require('./compact-comment.cjs');
 const { verifiedEvidence } = require('./publication.cjs');
 const { parseConventionalCommits } = require('release-please/build/src/commit');
 const { logger } = require('./engine.cjs');
@@ -39,6 +40,20 @@ function unchanged(ctx, pr, base) {
     ctx.git('ls-remote', 'origin', ctx.branchRef).split(/\s+/)[0] === base;
 }
 
+function contractComparison(ctx, request) {
+  const python = ctx.env.REVIEW_PYTHON;
+  if (!python || !request?.tested) return { status: 'review' };
+  try {
+    return JSON.parse(command(python, [join(__dirname, '../review/contract-delta.py'),
+      request.stable.commit, request.tested, '--package-path', ctx.config.package_path], {
+      env: { PATH: process.env.PATH, LANG: 'C.UTF-8', GIT_CONFIG_NOSYSTEM: '1' },
+      timeout: 8000, maxBuffer: 64 * 1024,
+    }));
+  } catch {
+    return { status: 'review' };
+  }
+}
+
 async function refresh(ctx, pr, base, eventRun) {
   let request, state, reason, evidence;
   try {
@@ -57,6 +72,12 @@ async function refresh(ctx, pr, base, eventRun) {
       reason = 'A instalação está em modo ' + ctx.config.mode + '.';
     } else {
       const run = latestRun(ctx, pr);
+      if (ctx.config.presentation === 'compact') {
+        if (eventRun && (eventRun.id !== run?.id || eventRun.run_attempt !== run.run_attempt)) return;
+        const text = compact.renderForRun(ctx, pr, request, run, contractComparison(ctx, request));
+        if (unchanged(ctx, pr, base)) upsert(ctx, pr, text, false);
+        return;
+      }
       evidence = run && runLink(run);
       if (run && run.status === 'completed') {
         state = 'INVALIDADA';
@@ -84,7 +105,12 @@ async function refresh(ctx, pr, base, eventRun) {
     state = 'INVALIDADA';
     reason = 'A certificação precisa de uma revisão de merge e uma baseline publicável. ' + error.message;
   }
-  if (unchanged(ctx, pr, base)) upsert(ctx, pr, render(ctx, request, state, reason, evidence), false);
+  if (unchanged(ctx, pr, base)) {
+    const text = ctx.config.presentation === 'compact'
+      ? compact.render(ctx, request, state, { status: 'review' })
+      : render(ctx, request, state, reason, evidence);
+    upsert(ctx, pr, text, false);
+  }
 }
 
 async function prepareRefFromCI(ctx, event, base) {
@@ -104,8 +130,10 @@ async function prepareRefFromCI(ctx, event, base) {
   const ref = createCandidateRef(ctx, request);
   console.log('Verified candidate for PR #' + pr.number + ' · ' + ref + ' · ' + request.tree);
   if (unchanged(ctx, pr, base)) {
-    upsert(ctx, pr, render(ctx, request, 'PENDENTE',
-      'Candidata disponível. Aguardando o resultado da certificação.', runLink(run)));
+    const text = ctx.config.presentation === 'compact'
+      ? compact.renderForRun(ctx, pr, request, run, contractComparison(ctx, request))
+      : render(ctx, request, 'PENDENTE', 'Candidata disponível. Aguardando o resultado da certificação.', runLink(run));
+    upsert(ctx, pr, text);
   }
 }
 

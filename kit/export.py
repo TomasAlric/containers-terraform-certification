@@ -8,6 +8,7 @@ import shutil
 ROOT = Path(__file__).resolve().parents[1]
 CENTRAL = (
     ".github/actions/load-terraform-release/action.yml",
+    ".github/workflows/terraform-fixtures.yml",
     ".github/workflows/terraform-release.yml",
     "kit/adapters/run.sh",
     "kit/certification/aggregate-gate.py",
